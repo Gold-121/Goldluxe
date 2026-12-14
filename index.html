@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en" class="overflow-x-hidden">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+    <title>Gold Luxe | Admin Dashboard & Firestore Inventory</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        gold: { 300: '#f1d06b', 400: '#e5b842', 500: '#d4af37', 600: '#b8972b' },
+                        onyx: { 900: '#121212', 950: '#0a0a0a', 800: '#1f1f1f', 700: '#2e2e2e', 600: '#404040' }
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Plus+Jakarta+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <!-- Custom Stylesheet -->
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="bg-onyx-950 text-slate-100 min-h-screen flex flex-col overflow-x-hidden w-full">
+
+    <!-- Top Navigation -->
+    <header class="bg-onyx-900 border-b border-onyx-800 px-4 sm:px-6 py-3 sm:py-4 flex flex-wrap justify-between items-center gap-2 sticky top-0 z-40">
+        <div class="flex items-center space-x-2 sm:space-x-3">
+            <span class="text-gold-400 font-serif text-lg sm:text-2xl font-bold tracking-wider">GOLD LUXE</span>
+            <span class="bg-gold-500/10 text-gold-300 text-[10px] sm:text-xs px-2 py-0.5 sm:px-2.5 sm:py-1 rounded border border-gold-500/20 font-mono uppercase">Admin Console</span>
+        </div>
+        <div class="flex items-center space-x-2 sm:space-x-4">
+            <div id="fb-status-badge" class="flex items-center space-x-1.5 sm:space-x-2 bg-onyx-950 px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-full border border-onyx-800 text-[10px] sm:text-xs font-mono">
+                <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse" id="fb-dot"></span>
+                <span id="fb-text" class="text-slate-300">Connecting...</span>
+            </div>
+            <a href="customer.html" target="_blank" class="px-2.5 py-1.5 sm:px-3 bg-onyx-800 hover:bg-onyx-700 text-gold-300 text-[11px] sm:text-xs rounded border border-onyx-700 flex items-center space-x-1.5 transition-colors">
+                <i class="fa-solid fa-store"></i>
+                <span class="hidden xs:inline sm:inline">View Storefront</span>
+            </a>
+        </div>
+    </header>
+
+    <div class="flex-1 flex flex-col md:flex-row w-full max-w-full">
+        <!-- Sidebar Navigation -->
+        <aside class="w-full md:w-64 bg-onyx-900 border-b md:border-b-0 md:border-r border-onyx-800 p-3 sm:p-4 flex md:flex-col gap-2 overflow-x-auto shrink-0">
+            <button onclick="switchTab('products')" id="tab-btn-products" class="tab-btn active flex-1 md:flex-none md:w-full flex items-center justify-center md:justify-start space-x-2 sm:space-x-3 px-3 sm:px-4 py-2.5 sm:py-3 rounded-lg text-xs sm:text-sm font-medium bg-gold-500/15 text-gold-300 border border-gold-500/30 whitespace-nowrap">
+                <i class="fa-solid fa-gem w-4 sm:w-5"></i>
+                <span>Inventory & Catalogue</span>
+            </button>
+            <button onclick="switchTab('orders')" id="tab-btn-orders" class="tab-btn flex-1 md:flex-none md:w-full flex items-center justify-center md:justify-start space-x-2 sm:space-x-3 px-3 sm:px-4 py-2.5 sm:py-3 rounded-lg text-xs sm:text-sm font-medium text-slate-400 hover:bg-onyx-800 hover:text-slate-200 whitespace-nowrap">
+                <i class="fa-solid fa-receipt w-4 sm:w-5"></i>
+                <span>Customer Orders</span>
+            </button>
+            <button onclick="switchTab('settings')" id="tab-btn-settings" class="tab-btn flex-1 md:flex-none md:w-full flex items-center justify-center md:justify-start space-x-2 sm:space-x-3 px-3 sm:px-4 py-2.5 sm:py-3 rounded-lg text-xs sm:text-sm font-medium text-slate-400 hover:bg-onyx-800 hover:text-slate-200 whitespace-nowrap">
+                <i class="fa-solid fa-gear w-4 sm:w-5"></i>
+                <span>Website Settings</span>
+            </button>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="flex-1 p-4 sm:p-6 md:p-8 overflow-y-auto w-full min-w-0">
+
+            <!-- TAB 1: PRODUCTS / INVENTORY -->
+            <section id="tab-products" class="tab-content space-y-6">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                    <div>
+                        <h1 class="text-xl sm:text-2xl font-serif text-gold-300">Catalogue Management</h1>
+                        <p class="text-xs text-slate-400">Manage jewellery pieces, categories, sizes, and pricing.</p>
+                    </div>
+                    <button onclick="openProductModal()" class="w-full sm:w-auto justify-center px-4 py-2.5 bg-gold-500 hover:bg-gold-400 text-onyx-950 font-bold text-xs uppercase rounded-lg shadow-lg flex items-center space-x-2">
+                        <i class="fa-solid fa-plus"></i>
+                        <span>Add New Jewellery Piece</span>
+                    </button>
+                </div>
+
+                <!-- Stats Overview -->
+                <div class="grid grid-cols-2 gap-3 sm:gap-4">
+                    <div class="bg-onyx-900 border border-onyx-800 p-4 rounded-xl">
+                        <span class="text-[11px] sm:text-xs text-slate-400 uppercase tracking-wider block mb-1">Total Catalogue Items</span>
+                        <strong class="text-xl sm:text-2xl text-gold-300 font-serif" id="stat-total-products">0</strong>
+                    </div>
+                    <div class="bg-onyx-900 border border-onyx-800 p-4 rounded-xl">
+                        <span class="text-[11px] sm:text-xs text-slate-400 uppercase tracking-wider block mb-1">Total Orders Received</span>
+                        <strong class="text-xl sm:text-2xl text-gold-300 font-serif" id="stat-total-orders">0</strong>
+                    </div>
+                </div>
+
+                <!-- Categorized Inventory Tables Container -->
+                <div id="admin-categories-container" class="space-y-6"></div>
+            </section>
+
+            <!-- TAB 2: ORDERS -->
+            <section id="tab-orders" class="tab-content space-y-6 hidden">
+                <div>
+                    <h1 class="text-xl sm:text-2xl font-serif text-gold-300">Customer Orders</h1>
+                    <p class="text-xs text-slate-400">Track and fulfill incoming orders from your storefront.</p>
+                </div>
+
+                <div class="bg-onyx-900 border border-onyx-800 rounded-xl overflow-x-auto">
+                    <table class="w-full text-left text-xs min-w-[600px]">
+                        <thead class="bg-onyx-950 text-slate-400 uppercase border-b border-onyx-800">
+                            <tr>
+                                <th class="p-4">Date & Time</th>
+                                <th class="p-4">Order ID</th>
+                                <th class="p-4">Customer</th>
+                                <th class="p-4">Items Ordered</th>
+                                <th class="p-4">Total Amount</th>
+                                <th class="p-4">Status</th>
+                                <th class="p-4 text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="admin-orders-table" class="divide-y divide-onyx-800 text-slate-300">
+                            <tr><td colspan="7" class="p-6 text-center text-slate-500">Loading orders...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- TAB 3: SETTINGS -->
+            <section id="tab-settings" class="tab-content space-y-6 hidden">
+                <div>
+                    <h1 class="text-xl sm:text-2xl font-serif text-gold-300">Storefront Settings</h1>
+                    <p class="text-xs text-slate-400">Customize your branding and customer service contact info.</p>
+                </div>
+
+                <div class="bg-onyx-900 border border-onyx-800 p-5 sm:p-6 rounded-xl max-w-xl space-y-4 text-xs">
+                    <div>
+                        <label class="block text-slate-400 mb-1 font-semibold">Store Brand Name</label>
+                        <input type="text" id="setting-brand-name" class="w-full bg-onyx-800 border border-onyx-600 rounded px-3 py-2 text-slate-200" value="GOLD LUXE">
+                    </div>
+                    <div>
+                        <label class="block text-slate-400 mb-1 font-semibold">Brand Logo Image URL</label>
+                        <input type="url" id="setting-logo-url" class="w-full bg-onyx-800 border border-onyx-600 rounded px-3 py-2 text-slate-200" placeholder="https://...">
+                    </div>
+                    <div>
+                        <label class="block text-slate-400 mb-1 font-semibold">Customer Service Chat Link (Messenger / WhatsApp / Telegram)</label>
+                        <input type="url" id="setting-messenger-link" class="w-full bg-onyx-800 border border-onyx-600 rounded px-3 py-2 text-slate-200" placeholder="https://m.me/yourpage">
+                    </div>
+                    <button onclick="saveWebsiteSettings()" class="px-5 py-2.5 bg-gold-500 hover:bg-gold-400 text-onyx-950 font-bold rounded shadow-lg">Save Settings</button>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- Product Modal (Add / Edit) -->
+    <div id="productModal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4 hidden">
+        <div class="bg-onyx-900 border border-gold-500/30 w-full max-w-xl rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+            <div class="px-5 py-4 border-b border-onyx-800 flex justify-between items-center bg-onyx-950">
+                <h3 id="modalProductTitle" class="font-serif text-base sm:text-lg text-gold-300">Add New Jewellery Item</h3>
+                <button onclick="closeProductModal()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <form id="productForm" onsubmit="handleSaveProduct(event)" class="p-5 sm:p-6 overflow-y-auto space-y-4 text-xs">
+                <input type="hidden" id="prodId">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-slate-400 mb-1">Product Name *</label>
+                        <input type="text" id="prodTitle" required class="w-full bg-onyx-800 border border-onyx-600 rounded px-3 py-2 text-slate-200">
+                    </div>
+                    <div>
+                        <label class="block text-slate-400 mb-1">SKU Code *</label>
+                        <input type="text" id="prodSKU" required class="w-full bg-onyx-800 border border-onyx-600 rounded px-3 py-2 text-slate-200 font-mono">
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-slate-400 mb-1">Category *</label>
+                        <select id="prodCategory" required onchange="autoGenerateSKU()" class="w-full bg-onyx-800 border border-onyx-600 rounded px-3 py-2 text-slate-200"></select>
+                    </div>
+                    <div>
+                        <label class="block text-slate-400 mb-1">Gold Karat *</label>
+                        <select id="prodKarat" required class="w-full bg-onyx-800 border border-onyx-600 rounded px-3 py-2 text-slate-200">
+                            <option value="24K">24K Fine Gold</option>
+                            <option value="22K">22K Crown Gold</option>
+                            <option value="18K">18K Jewel Gold</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Sizes, Gram Weight & Price -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 border border-onyx-700 bg-onyx-950 p-4 rounded-lg">
+                    <div>
+                        <label class="block text-slate-400 mb-1 font-semibold">Available Sizes *</label>
+                        <input type="text" id="prodSizes" placeholder="e.g. 5, 6, 7, 8 or Standard" required class="w-full bg-onyx-800 border border-onyx-600 rounded px-3 py-2 text-slate-200">
+                    </div>
+                    <div>
+                        <label class="block text-slate-400 mb-1 font-semibold">Weight in Grams *</label>
+                        <input type="number" step="0.1" id="prodWeight" placeholder="e.g. 5.5" required class="w-full bg-onyx-800 border border-onyx-600 rounded px-3 py-2 text-slate-200 font-mono">
+                    </div>
+                    <div>
+                        <label class="block text-slate-400 mb-1 font-semibold">Price ($) *</label>
+                        <input type="number" step="0.01" id="prodPrice" placeholder="e.g. 450.00" required class="w-full bg-onyx-800 border border-onyx-600 rounded px-3 py-2 text-slate-200 font-mono">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-slate-400 mb-1">Image URL</label>
+                    <input type="url" id="prodImage" class="w-full bg-onyx-800 border border-onyx-600 rounded px-3 py-2 text-slate-200" onchange="previewModalImage()">
+                    <div id="imagePreviewContainer" class="mt-2 hidden">
+                        <img id="imagePreview" src="" class="h-20 w-20 object-cover rounded border border-onyx-600">
+                    </div>
+                </div>
+
+                <div class="flex justify-end space-x-3 pt-4 border-t border-onyx-700">
+                    <button type="button" onclick="closeProductModal()" class="px-4 py-2 border border-onyx-600 rounded text-slate-300">Cancel</button>
+                    <button type="submit" class="px-5 py-2 bg-gold-500 hover:bg-gold-400 text-onyx-950 font-bold rounded">Save Item</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Order Tracking Modal -->
+    <div id="orderTrackingModal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4 hidden">
+        <div class="bg-onyx-900 border border-gold-500/30 w-full max-w-lg rounded-xl shadow-2xl overflow-hidden flex flex-col">
+            <div class="px-5 py-4 border-b border-onyx-800 flex justify-between items-center bg-onyx-950">
+                <h3 class="font-serif text-base sm:text-lg text-gold-300">Update Order Tracking & Shipping Proof</h3>
+                <button onclick="closeOrderTrackingModal()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <form id="orderTrackingForm" onsubmit="handleSaveOrderTracking(event)" class="p-5 sm:p-6 space-y-4 text-xs">
+                <input type="hidden" id="trackOrderId">
+                <div>
+                    <label class="block text-slate-400 mb-1 font-semibold">Tracking URL *</label>
+                    <input type="url" id="trackUrlInput" placeholder="https://courier.com/track/..." required class="w-full bg-onyx-800 border border-onyx-600 rounded px-3 py-2 text-slate-200">
+                </div>
+                <div>
+                    <label class="block text-slate-400 mb-1 font-semibold">Shipping Box & Receipt Picture URL *</label>
+                    <input type="url" id="trackImageInput" placeholder="https://..." required class="w-full bg-onyx-800 border border-onyx-600 rounded px-3 py-2 text-slate-200" onchange="previewTrackingModalImage()">
+                    <div id="trackImagePreviewContainer" class="mt-2 hidden">
+                        <img id="trackImagePreview" src="" class="h-28 w-28 object-cover rounded border border-onyx-600">
+                    </div>
+                </div>
+                <div class="flex justify-end space-x-3 pt-4 border-t border-onyx-700">
+                    <button type="button" onclick="closeOrderTrackingModal()" class="px-4 py-2 border border-onyx-600 rounded text-slate-300">Cancel</button>
+                    <button type="submit" class="px-5 py-2 bg-gold-500 hover:bg-gold-400 text-onyx-950 font-bold rounded">Save Tracking Info</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast-notif" class="fixed bottom-4 right-4 bg-gold-500 text-onyx-950 font-semibold text-xs px-4 py-3 rounded-lg shadow-2xl transition-all duration-300 transform translate-y-20 opacity-0 z-50"></div>
+
+    <!-- Application Logic & Firebase Integration -->
+    <script type="module" src="script.js"></script>
+</body>
+</html>
