@@ -1,0 +1,1181 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth overflow-x-hidden">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+    <title>Gold Luxe | High Fine Jewellery & Bespoke Gold</title>
+    <meta name="description" content="Discover hand-crafted 18K, 22K and 24K gold fine jewellery. Royal craftsmanship, certified purity, and luxury bespoke gold designs.">
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        gold: {
+                            100: '#FDF8E2',
+                            200: '#F9ECB4',
+                            300: '#F4DC81',
+                            400: '#E2C154',
+                            500: '#D4AF37',
+                            600: '#AA8825',
+                            700: '#836519',
+                            800: '#5C440F',
+                            900: '#3D2A07'
+                        },
+                        onyx: {
+                            800: '#1C1B1A',
+                            900: '#121110',
+                            950: '#0A0A09'
+                        },
+                        ivory: {
+                            50: '#FCFBF9',
+                            100: '#F7F5F0',
+                            200: '#EFECE4'
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        serif: ['Cormorant Garamond', 'Georgia', 'serif'],
+                        display: ['Playfair Display', 'serif']
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- FontAwesome Icons -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/js/all.min.js" crossorigin="anonymous"></script>
+
+    <!-- EmailJS SDK Integration -->
+    <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@3/dist/email.min.js"></script>
+    <script>
+        (function(){
+            emailjs.init("_TzHnogE3GeM5FAyC");
+        })();
+    </script>
+
+    <style>
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #121110; }
+        ::-webkit-scrollbar-thumb { background: #836519; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #D4AF37; }
+    </style>
+
+    <!-- Firebase v10 SDK ES Module Initialization -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getFirestore, collection, onSnapshot, addDoc, doc, getDoc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+        import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyAvmqGbr-_KjKH66fVMsmQ-8XXe06TNtFw",
+            authDomain: "goldluxe-74dae.firebaseapp.com",
+            projectId: "goldluxe-74dae",
+            storageBucket: "goldluxe-74dae.firebasestorage.app",
+            messagingSenderId: "961055064942",
+            appId: "1:961055064942:web:3f4c538652c430653df77f",
+            measurementId: "G-KM9YT8H01Y"
+        };
+
+        let db = null;
+        let auth = null;
+        let isConnected = false;
+
+        try {
+            const app = initializeApp(firebaseConfig);
+            db = getFirestore(app);
+            auth = getAuth(app);
+            isConnected = true;
+            console.log("Gold Luxe: Firebase initialized successfully.");
+        } catch (err) {
+            console.warn("Gold Luxe: Firebase startup fallback mode:", err.message);
+        }
+
+        window.GoldLuxeFirebase = {
+            isConnected: isConnected,
+            db: db,
+            auth: auth,
+            
+            initStorefrontListeners: function(onProductsChanged, onSettingsChanged) {
+                if (!isConnected || !db) return;
+
+                try {
+                    onSnapshot(collection(db, "products"), (snapshot) => {
+                        const liveProducts = [];
+                        snapshot.forEach((docSnap) => {
+                            liveProducts.push({ id: docSnap.id, ...docSnap.data() });
+                        });
+                        if (onProductsChanged) onProductsChanged(liveProducts);
+                    }, (err) => console.log("Products listener note:", err.message));
+                } catch (e) { console.error(e); }
+
+                try {
+                    onSnapshot(doc(db, "settings", "general"), (docSnap) => {
+                        if (docSnap.exists()) {
+                            if (onSettingsChanged) onSettingsChanged(docSnap.data());
+                        }
+                    }, (err) => console.log("Settings listener note:", err.message));
+                } catch (e) { console.error(e); }
+
+                if (auth) {
+                    onAuthStateChanged(auth, async (user) => {
+                        window.dispatchEvent(new CustomEvent('goldluxe-auth-changed', { detail: user }));
+                        if (user) {
+                            try {
+                                const userDoc = await getDoc(doc(db, "users", user.uid));
+                                if (userDoc.exists()) {
+                                    window.GoldLuxeCachedProfile = userDoc.data();
+                                }
+                            } catch (err) { console.error(err); }
+                        } else {
+                            window.GoldLuxeCachedProfile = null;
+                        }
+                    });
+                }
+            },
+
+            registerUser: async function(email, password) {
+                if (!auth) throw new Error("Auth not initialized");
+                const cred = await createUserWithEmailAndPassword(auth, email, password);
+                return cred.user;
+            },
+
+            loginUser: async function(email, password) {
+                if (!auth) throw new Error("Auth not initialized");
+                const cred = await signInWithEmailAndPassword(auth, email, password);
+                return cred.user;
+            },
+
+            logoutUser: async function() {
+                if (!auth) return;
+                await signOut(auth);
+            },
+
+            saveUserProfile: async function(uid, profileData) {
+                if (!isConnected || !db) return;
+                try {
+                    await setDoc(doc(db, "users", uid), profileData, { merge: true });
+                } catch (e) { console.error(e); }
+            },
+
+            createOrder: async function(orderData) {
+                if (!isConnected || !db) return { success: false, mode: 'local' };
+                try {
+                    const docRef = await addDoc(collection(db, "orders"), {
+                        ...orderData,
+                        createdAt: serverTimestamp(),
+                        updatedAt: serverTimestamp(),
+                        paymentStatus: 'Awaiting Payment',
+                        fulfillmentStatus: 'Processing'
+                    });
+                    return { success: true, id: docRef.id };
+                } catch (err) {
+                    console.error("Firestore order error:", err);
+                    return { success: false, error: err.message };
+                }
+            },
+
+            fetchOrder: async function(orderId) {
+                if (!isConnected || !db) return null;
+                try {
+                    const docRef = doc(db, "orders", orderId);
+                    const docSnap = await getDoc(docRef);
+                    if (docSnap.exists()) {
+                        return { id: docSnap.id, ...docSnap.data() };
+                    }
+                } catch (e) { console.error("Error fetching order:", e); }
+                return null;
+            }
+        };
+
+        window.dispatchEvent(new Event('goldluxe-fb-ready'));
+    </script>
+</head>
+<body class="bg-onyx-950 text-ivory-100 font-sans antialiased flex flex-col min-h-screen overflow-x-hidden w-full">
+
+    <!-- Top Announcement Bar -->
+    <div class="bg-gradient-to-r from-onyx-950 via-gold-900 to-onyx-950 border-b border-gold-500/20 py-2 px-4 text-center text-[11px] sm:text-xs tracking-widest uppercase text-gold-300 flex justify-between items-center z-50">
+        <div class="mx-auto md:mx-0 font-medium">
+            ✨ Complimentary Insured Express Courier on Orders Over $2,5000
+        </div>
+        <div class="hidden md:flex items-center space-x-3 text-[11px]">
+            <span id="fb-connection-badge" class="px-2 py-0.5 rounded bg-emerald-950 border border-emerald-500/30 text-emerald-300">
+                <i class="fa-solid fa-cloud text-[9px] mr-1"></i> Connected
+            </span>
+            <a href="#track" onclick="showView('track-view')" class="hover:text-white transition-colors"><i class="fa-solid fa-location-dot mr-1"></i> Track Order</a>
+        </div>
+    </div>
+
+    <!-- Main Navigation Header -->
+    <header class="sticky top-0 z-40 bg-onyx-900/95 backdrop-blur-md border-b border-gold-500/15 transition-all w-full">
+        <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between gap-2">
+            <button onclick="toggleMobileMenu()" class="lg:hidden text-gold-300 hover:text-gold-100 p-2 text-lg sm:text-xl focus:outline-none shrink-0" aria-label="Menu">
+                <i class="fa-solid fa-bars"></i>
+            </button>
+
+            <!-- Brand Logo -->
+            <a href="#" onclick="showView('home-view')" class="flex flex-col items-center group min-w-0">
+                <span id="brand-title-heading" class="font-serif text-lg sm:text-2xl md:text-3xl tracking-[0.18em] sm:tracking-[0.25em] text-gold-400 group-hover:text-gold-200 transition-colors uppercase font-medium truncate">GOLD LUXE</span>
+                <span class="text-[8px] sm:text-[9px] tracking-[0.3em] sm:tracking-[0.4em] uppercase text-stone-400 font-light -mt-0.5 sm:-mt-1">Haute Joaillerie</span>
+            </a>
+
+            <!-- Desktop Navigation Links -->
+            <nav class="hidden lg:flex items-center space-x-6 xl:space-x-8 text-xs uppercase tracking-[0.2em] font-medium text-stone-300">
+                <a href="#" onclick="showView('home-view')" class="hover:text-gold-400 transition-colors py-1">Home</a>
+                <a href="#shop" onclick="showView('shop-view'); filterCategory('All')" class="hover:text-gold-400 transition-colors py-1">All Collections</a>
+                <a href="#rings" onclick="showView('shop-view'); filterCategory('Rings')" class="hover:text-gold-400 transition-colors py-1">Rings</a>
+                <a href="#necklaces" onclick="showView('shop-view'); filterCategory('Necklaces')" class="hover:text-gold-400 transition-colors py-1">Necklaces</a>
+                <a href="#bracelets" onclick="showView('shop-view'); filterCategory('Bracelets')" class="hover:text-gold-400 transition-colors py-1">Bracelets</a>
+                <a href="#track" onclick="showView('track-view')" class="hover:text-gold-400 transition-colors py-1">Track Order</a>
+            </nav>
+
+            <!-- Right Actions -->
+            <div class="flex items-center space-x-2 sm:space-x-4 shrink-0">
+                <button onclick="openAuthModal()" id="nav-auth-btn" class="text-[11px] sm:text-xs uppercase tracking-wider text-gold-300 hover:text-gold-100 border border-gold-500/40 px-2.5 sm:px-3 py-1.5 rounded transition-all whitespace-nowrap">
+                    <i class="fa-solid fa-user mr-1"></i> Login
+                </button>
+                <button onclick="openCartDrawer()" class="relative p-2 text-gold-400 hover:text-gold-200 transition-colors">
+                    <i class="fa-solid fa-bag-shopping text-lg sm:text-xl"></i>
+                    <span id="cart-badge-count" class="absolute -top-0.5 -right-0.5 bg-gold-500 text-onyx-950 font-bold text-[10px] w-4 h-4 sm:w-5 sm:h-5 rounded-full flex items-center justify-center border border-onyx-900 shadow-lg">0</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Mobile Slide-Down Menu -->
+        <div id="mobile-nav-menu" class="hidden lg:hidden bg-onyx-900 border-b border-gold-500/20 px-4 py-4 space-y-2 text-xs uppercase tracking-[0.2em] text-stone-300">
+            <a href="#" onclick="showView('home-view'); toggleMobileMenu()" class="block py-2 border-b border-onyx-800 hover:text-gold-400">Home</a>
+            <a href="#shop" onclick="showView('shop-view'); filterCategory('All'); toggleMobileMenu()" class="block py-2 border-b border-onyx-800 hover:text-gold-400">All Collections</a>
+            <a href="#rings" onclick="showView('shop-view'); filterCategory('Rings'); toggleMobileMenu()" class="block py-2 border-b border-onyx-800 hover:text-gold-400">Rings</a>
+            <a href="#necklaces" onclick="showView('shop-view'); filterCategory('Necklaces'); toggleMobileMenu()" class="block py-2 border-b border-onyx-800 hover:text-gold-400">Necklaces</a>
+            <a href="#bracelets" onclick="showView('shop-view'); filterCategory('Bracelets'); toggleMobileMenu()" class="block py-2 border-b border-onyx-800 hover:text-gold-400">Bracelets</a>
+            <a href="#track" onclick="showView('track-view'); toggleMobileMenu()" class="block py-2 hover:text-gold-400">Track Order</a>
+        </div>
+    </header>
+
+    <!-- MAIN VIEW CONTAINER -->
+    <main id="main-content" class="flex-grow w-full">
+
+        <!-- HOME VIEW -->
+        <section id="home-view" class="view-section">
+            <div class="relative min-h-[75vh] sm:min-h-[85vh] flex items-center justify-center bg-onyx-900 overflow-hidden border-b border-gold-500/20">
+                <div class="absolute inset-0 z-0 opacity-40">
+                    <img id="hero-bg-img" src="https://images.unsplash.com/photo-1515562141207-7a88fb7ce338?auto=format&fit=crop&w=2000&q=80" alt="Banner" class="w-full h-full object-cover">
+                    <div class="absolute inset-0 bg-gradient-to-t from-onyx-950 via-onyx-950/60 to-transparent"></div>
+                </div>
+
+                <div class="relative z-10 max-w-4xl mx-auto text-center px-4 sm:px-6 py-16 sm:py-20">
+                    <span class="inline-block text-gold-400 text-xs sm:text-sm uppercase tracking-[0.3em] sm:tracking-[0.4em] mb-4 font-semibold">Handcrafted Perfection</span>
+                    <h1 class="font-serif text-3xl sm:text-5xl md:text-7xl font-light text-ivory-50 tracking-wide mb-6 leading-tight">
+                        Timeless Elegance in Pure Gold
+                    </h1>
+                    <p class="text-stone-300 text-sm sm:text-base md:text-lg max-w-2xl mx-auto font-light leading-relaxed mb-8 sm:mb-10">
+                        Explore our royal signature collection of hallmarked solid gold pieces, hand-carved by master artisans.
+                    </p>
+                 <div class="flex flex-col items-center justify-center gap-3">
+    <button onclick="showView('shop-view')" class="w-full sm:w-auto px-8 py-4 bg-gradient-to-r from-gold-500 to-gold-600 hover:from-gold-400 hover:to-gold-500 text-onyx-950 font-semibold uppercase text-xs tracking-[0.25em] rounded shadow-lg transition-all">
+        Explore Collections
+    </button>
+    <button id="hero-auth-or-orders-btn" onclick="openAuthModal()" class="w-1/2 sm:w-1/3 px-4 py-2 bg-gradient-to-r from-gold-500 to-gold-600 hover:from-gold-400 hover:to-gold-500 text-onyx-950 font-semibold uppercase text-[10px] tracking-[0.2em] rounded shadow-md transition-all">
+        <i class="fa-solid fa-user-lock mr-1"></i> Login / Sign up
+    </button>
+    <a id="hero-cs-btn" href="https://m.me/goldluxejewellery" target="_blank" rel="noopener noreferrer" class="w-1/2 sm:w-1/3 px-4 py-2 bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-500 hover:to-blue-600 text-white font-bold uppercase text-[10px] tracking-[0.2em] rounded shadow-md transition-all flex items-center justify-center space-x-1">
+        <i class="fa-brands fa-facebook-messenger"></i>
+        <span>Contact Customer Service</span>
+    </a>
+</div>
+                </div>
+            </div>
+
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20">
+                <div class="text-center mb-12 sm:mb-16">
+                    <span class="text-gold-400 text-xs uppercase tracking-[0.3em] font-semibold">Handpicked Highlights</span>
+                    <h2 class="font-serif text-3xl sm:text-5xl text-ivory-50 font-light mt-2">Signature Masterpieces</h2>
+                    <div class="w-16 h-0.5 bg-gold-500/50 mx-auto mt-4"></div>
+                </div>
+                <div id="featured-products-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8"></div>
+            </div>
+        </section>
+
+        <!-- CATALOG VIEW -->
+        <section id="shop-view" class="view-section hidden py-10 sm:py-12 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+            <div class="mb-8 sm:mb-10 text-center">
+                <h1 class="font-serif text-3xl sm:text-5xl text-gold-300 font-light mb-3">Curated Jewellery Catalogue</h1>
+                <p class="text-xs sm:text-sm text-stone-400 tracking-wider uppercase">Filter by category, gold purity, and size variants</p>
+            </div>
+            <div id="catalog-products-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8"></div>
+        </section>
+
+        <!-- PDP VIEW -->
+        <section id="product-detail-view" class="view-section hidden py-10 sm:py-12 px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto">
+            <button onclick="showView('shop-view')" class="text-xs uppercase tracking-widest text-gold-400 hover:text-gold-200 mb-6 sm:mb-8 inline-flex items-center">
+                <i class="fa-solid fa-arrow-left mr-2"></i> Return to Catalogue
+            </button>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8 sm:gap-12 bg-onyx-900 border border-gold-500/20 rounded-xl p-5 sm:p-10">
+                <div class="aspect-square bg-onyx-950 rounded-lg overflow-hidden border border-onyx-800">
+                    <img id="pdp-main-image" src="" alt="Jewellery Item" class="w-full h-full object-cover">
+                </div>
+                <div class="flex flex-col justify-between">
+                    <div>
+                        <span id="pdp-category-badge" class="text-gold-400 text-xs uppercase tracking-[0.25em] font-semibold">Fine Gold</span>
+                        <h1 id="pdp-title" class="font-serif text-2xl sm:text-4xl text-ivory-50 mt-2 font-light">Title</h1>
+                        <div class="flex flex-wrap items-baseline gap-3 mt-4 pb-6 border-b border-onyx-800">
+                            <span id="pdp-price" class="text-2xl sm:text-3xl font-serif text-gold-300 font-medium">$0.00</span>
+                            <span id="pdp-sku" class="text-xs text-stone-500 font-mono">SKU: GL-000</span>
+                        </div>
+                        <p id="pdp-desc" class="text-stone-300 text-sm font-light leading-relaxed my-5"></p>
+                        <div class="bg-onyx-950 p-4 rounded border border-onyx-800 space-y-4 my-5">
+                            <div class="grid grid-cols-2 gap-4 text-xs">
+                                <div>
+                                    <span class="text-stone-500 uppercase block mb-1">Gold Karat</span>
+                                    <strong id="pdp-karat-spec" class="text-gold-400 text-sm">24K</strong>
+                                </div>
+                                <div>
+                                    <span class="text-stone-500 uppercase block mb-1">Gram Weight</span>
+                                    <strong id="pdp-weight-spec" class="text-gold-400 text-sm">0g</strong>
+                                </div>
+                            </div>
+                            <div class="pt-3 border-t border-onyx-800">
+                                <label class="block text-xs uppercase tracking-wider text-stone-400 mb-2">Select Size & Variant</label>
+                                <select id="pdp-size-select" onchange="onPDPSizeChange()" class="w-full bg-onyx-900 border border-gold-500/30 rounded px-3 py-2 text-sm text-ivory-100 focus:outline-none"></select>
+                            </div>
+                        </div>
+                    </div>
+                    <button onclick="addCurrentPDPToCart()" class="w-full py-4 bg-gradient-to-r from-gold-500 to-gold-600 text-onyx-950 font-bold uppercase text-xs tracking-[0.25em] rounded shadow-lg flex items-center justify-center space-x-2">
+                        <i class="fa-solid fa-bag-shopping"></i>
+                        <span>Add to Bag</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- CHECKOUT VIEW -->
+        <section id="checkout-view" class="view-section hidden py-10 sm:py-12 px-4 sm:px-6 lg:px-8 max-w-5xl mx-auto">
+            <h1 class="font-serif text-3xl sm:text-4xl text-gold-300 font-light mb-8 text-center">Checkout & Reservation</h1>
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+                <div class="lg:col-span-7 bg-onyx-900 border border-gold-500/20 rounded-xl p-5 sm:p-6 space-y-6">
+                    <h2 class="font-serif text-xl text-ivory-100 border-b border-onyx-800 pb-3">Client Information & Shipping Address</h2>
+                    <form id="checkout-form" onsubmit="handleCheckoutSubmit(event)" class="space-y-4">
+                        <div>
+                            <label class="block text-xs text-stone-400 mb-1">Full Name *</label>
+                            <input type="text" id="cust-full-name" required class="w-full bg-onyx-950 border border-onyx-800 rounded px-3 py-2 text-sm text-ivory-100">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-stone-400 mb-1">Shipping Address *</label>
+                            <textarea id="cust-address" required rows="3" class="w-full bg-onyx-950 border border-onyx-800 rounded px-3 py-2 text-sm text-ivory-100"></textarea>
+                        </div>
+                        <div>
+                            <label class="block text-xs text-stone-400 mb-1">Phone Number *</label>
+                            <input type="tel" id="cust-phone" required class="w-full bg-onyx-950 border border-onyx-800 rounded px-3 py-2 text-sm text-ivory-100">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-stone-400 mb-1">Email Address *</label>
+                            <input type="email" id="cust-email" required class="w-full bg-onyx-950 border border-onyx-800 rounded px-3 py-2 text-sm text-ivory-100">
+                        </div>
+                        <button type="submit" class="w-full py-4 bg-gradient-to-r from-gold-500 to-gold-600 text-onyx-950 font-bold uppercase text-xs tracking-[0.15em] rounded shadow-xl">
+                            Confirm Order & Request Payment Details
+                        </button>
+                    </form>
+                </div>
+                <div class="lg:col-span-5 bg-onyx-900 border border-gold-500/20 rounded-xl p-5 sm:p-6 space-y-4">
+                    <h2 class="font-serif text-xl text-ivory-100 border-b border-onyx-800 pb-3">Order Summary</h2>
+                    <div id="checkout-summary-items" class="space-y-3 max-h-80 overflow-y-auto"></div>
+                    <div class="border-t border-onyx-800 pt-4 space-y-2 text-xs">
+                        <div class="flex justify-between text-stone-400"><span>Subtotal</span><span id="checkout-subtotal">$0.00</span></div>
+                        <div class="flex justify-between text-stone-400"><span>Insured Courier</span><span class="text-emerald-400">FREE</span></div>
+                        <div class="flex justify-between text-base font-serif text-gold-300 pt-2 border-t border-onyx-800">
+                            <span>Total Payable</span><span id="checkout-total">$0.00</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- CONFIRMATION VIEW -->
+        <section id="confirmation-view" class="view-section hidden py-14 sm:py-16 px-4 max-w-3xl mx-auto text-center">
+            <div class="bg-onyx-900 border border-gold-500/30 rounded-xl p-6 sm:p-12 space-y-6">
+                <div class="w-16 h-16 bg-gold-500/20 rounded-full flex items-center justify-center mx-auto text-gold-400 text-3xl">
+                    <i class="fa-solid fa-circle-check"></i>
+                </div>
+                <h1 class="font-serif text-2xl sm:text-4xl text-gold-300">Order Successfully Created</h1>
+                <p class="text-xs uppercase tracking-widest text-stone-400">Reference Number: <strong id="confirmed-order-id" class="text-white font-mono text-sm"></strong></p>
+                <div class="bg-onyx-950 p-5 sm:p-6 rounded-lg border border-gold-500/20 text-left space-y-4">
+                    <h3 class="font-serif text-gold-400 text-lg border-b border-onyx-800 pb-2">Next Steps for Payment</h3>
+                    <p class="text-xs text-stone-300 leading-relaxed">
+                        To guarantee stock allocation, please contact our customer support via Messenger with your reference code. Confirmation details sent to your registered email.
+                    </p>
+                    <a id="cs<!-- CONFIRMATION VIEW -->
+        <section id="confirmation-view" class="view-section hidden py-14 sm:py-16 px-4 max-w-3xl mx-auto text-center">
+            <div class="bg-onyx-900 border border-gold-500/30 rounded-xl p-6 sm:p-12 space-y-6">
+                <div class="w-16 h-16 bg-gold-500/20 rounded-full flex items-center justify-center mx-auto text-gold-400 text-3xl">
+                    <i class="fa-solid fa-circle-check"></i>
+                </div>
+                <h1 class="font-serif text-2xl sm:text-4xl text-gold-300">Order Successfully Created</h1>
+                <div class="flex flex-wrap items-center justify-center gap-2">
+                    <span class="text-xs uppercase tracking-widest text-stone-400">Reference Number:</span>
+                    <strong id="confirmed-order-id" class="text-gold-300 font-mono text-base"></strong>
+                    <button onclick="copyConfirmedOrderId()" class="ml-2 px-3 py-1 bg-gold-500/20 hover:bg-gold-500/30 text-gold-300 border border-gold-500/30 rounded text-xs flex items-center space-x-1.5 transition-colors">
+                        <i class="fa-regular fa-copy"></i>
+                        <span id="copy-btn-text">Copy Order Number</span>
+                    </button>
+                </div>
+                <div class="bg-onyx-950 p-5 sm:p-6 rounded-lg border border-gold-500/20 text-left space-y-4">
+                    <h3 class="font-serif text-gold-400 text-lg border-b border-onyx-800 pb-2">Next Steps for Payment</h3>
+                    <p class="text-xs text-stone-300 leading-relaxed">
+                        To guarantee stock allocation, please copy your order number and contact our customer support via Messenger. Confirmation details sent to your registered email.
+                    </p>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+                        <button onclick="copyConfirmedOrderId()" class="w-full py-3.5 bg-onyx-900 hover:bg-onyx-800 text-gold-300 border border-gold-500/40 font-bold uppercase text-xs tracking-wider rounded shadow-lg flex items-center justify-center space-x-2">
+                            <i class="fa-regular fa-copy"></i>
+                            <span>Copy Order Number</span>
+                        </button>
+                        <a id="cs-messenger-link" href="https://m.me/goldluxejewellery" target="_blank" rel="noopener noreferrer" class="w-full py-3.5 bg-gradient-to-r from-blue-600 to-blue-700 text-white font-bold uppercase text-xs tracking-wider rounded shadow-lg flex items-center justify-center space-x-2">
+                            <i class="fa-brands fa-facebook-messenger text-lg"></i>
+                            <span>Contact Customer Service</span>
+                        </a>
+                    </div>
+                </div>
+                <button onclick="showView('home-view')" class="text-xs uppercase tracking-widest text-stone-400 hover:text-gold-400 underline">Return Home</button>
+            </div>
+        </section>
+
+        <script>
+            function copyConfirmedOrderId() {
+                const orderIdText = document.getElementById('confirmed-order-id').innerText.replace('#', '').trim();
+                navigator.clipboard.writeText(orderIdText).then(() => {
+                    const btnTexts = document.querySelectorAll('#copy-btn-text, .fa-regular.fa-copy + span');
+                    btnTexts.forEach(el => el.innerText = 'Copied!');
+                    setTimeout(() => {
+                      <!-- CONFIRMATION VIEW -->
+        <section id="confirmation-view" class="view-section hidden py-14 sm:py-16 px-4 max-w-3xl mx-auto text-center">
+            <div class="bg-onyx-900 border border-gold-500/30 rounded-xl p-6 sm:p-12 space-y-6">
+                <div class="w-16 h-16 bg-gold-500/20 rounded-full flex items-center justify-center mx-auto text-gold-400 text-3xl">
+                    <i class="fa-solid fa-circle-check"></i>
+                </div>
+                <h1 class="font-serif text-2xl sm:text-4xl text-gold-300">Order Successfully Created</h1>
+                <p class="text-xs uppercase tracking-widest text-stone-400">Reference Number: <strong id="confirmed-order-id" class="text-white font-mono text-sm"></strong></p>
+                <div class="bg-onyx-950 p-5 sm:p-6 rounded-lg border border-gold-500/20 text-left space-y-4">
+                    <h3 class="font-serif text-gold-400 text-lg border-b border-onyx-800 pb-2">Next Steps for Payment</h3>
+                    <p class="text-xs text-stone-300 leading-relaxed">
+                        To guarantee stock allocation, please contact our customer support via Messenger with your reference code. Confirmation details sent to your registered email.
+                    </p>
+                    <a id="cs-messenger-link" href="https://m.me/goldluxejewellery" target="_blank" rel="noopener noreferrer" class="w-full py-4 bg-gradient-to-r from-blue-600 to-blue-700 text-white font-bold uppercase text-xs tracking-widest rounded shadow-lg flex items-center justify-center space-x-2">
+                        <i class="fa-brands fa-facebook-messenger text-lg"></i>
+                        <span>Contact Customer Service</span>
+                    </a>
+                </div>
+                <button onclick="showView('home-view')" class="text-xs uppercase tracking-widest text-stone-400 hover:text-gold-400 underline">Return Home</button>
+            </div>
+        </section>  btnTexts.forEach(el => el.innerText = 'Copy Order Number');
+                    }, 2000);
+                }).catch(err => {
+                    console.error('Failed to copy text: ', err);
+                });
+            }
+        </script>
+                        
+                        
+                    </a>
+                </div>
+                <button onclick="showView('home-view')" class="text-xs uppercase tracking-widest text-stone-400 hover:text-gold-400 underline">Return Home</button>
+            </div>
+        </section>
+
+        <!-- ACCOUNT PROFILE / ORDERS VIEW -->
+        <section id="account-view" class="view-section hidden py-10 sm:py-12 px-4 max-w-4xl mx-auto space-y-8">
+            <div class="bg-onyx-900 border border-gold-500/20 rounded-xl p-5 sm:p-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                <div>
+                    <h1 class="font-serif text-2xl text-gold-300">Client Account Dashboard</h1>
+                    <p id="account-user-email" class="text-xs text-stone-400 mt-1"></p>
+                </div>
+                <button onclick="logoutCustomer()" class="px-4 py-2 bg-red-500/20 text-red-300 border border-red-500/30 rounded text-xs">Log Out</button>
+            </div>
+            <div class="bg-onyx-900 border border-gold-500/20 rounded-xl p-5 sm:p-6 space-y-4">
+                <h2 class="font-serif text-xl text-ivory-100 border-b border-onyx-800 pb-2">Your Order History</h2>
+                <div id="account-orders-list" class="space-y-4">
+                    <p class="text-xs text-stone-400">Loading your orders...</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- TRACK ORDER VIEW -->
+        <section id="track-view" class="view-section hidden py-10 sm:py-12 px-4 max-w-3xl mx-auto">
+            <div class="bg-onyx-900 border border-gold-500/20 rounded-xl p-6 sm:p-8 space-y-6 text-center">
+                <h1 class="font-serif text-2xl sm:text-3xl text-gold-300">Track Your Luxury Order</h1>
+                <div class="flex flex-col sm:flex-row gap-3 max-w-md mx-auto">
+                    <input type="text" id="track-order-input" placeholder="e.g. GL-94021" class="flex-grow bg-onyx-950 border border-onyx-800 rounded px-4 py-2.5 text-sm text-ivory-100">
+                    <button onclick="lookupOrderTracker()" class="px-6 py-2.5 bg-gold-500 text-onyx-950 font-bold uppercase text-xs rounded">Search</button>
+                </div>
+                <div id="tracker-result-box" class="hidden text-left bg-onyx-950 p-5 sm:p-6 rounded-lg border border-onyx-800 space-y-4"></div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- SHOPPING BAG DRAWER -->
+    <div id="cart-drawer" class="fixed inset-0 z-50 overflow-hidden hidden">
+        <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" onclick="closeCartDrawer()"></div>
+        <div class="fixed inset-y-0 right-0 max-w-full flex pl-6 sm:pl-10">
+            <div class="w-screen max-w-md bg-onyx-900 border-l border-gold-500/20 p-5 sm:p-6 flex flex-col justify-between shadow-2xl">
+                <div>
+                    <div class="flex items-center justify-between pb-4 border-b border-onyx-800">
+                        <h2 class="font-serif text-xl text-gold-300">Shopping Bag</h2>
+                        <button onclick="closeCartDrawer()" class="text-stone-400 hover:text-white p-2"><i class="fa-solid fa-xmark text-xl"></i></button>
+                    </div>
+                    <div id="cart-drawer-items" class="mt-6 space-y-4 max-h-[60vh] overflow-y-auto"></div>
+                </div>
+                <div class="border-t border-onyx-800 pt-4 space-y-3">
+                    <div class="flex justify-between text-base font-serif text-gold-300">
+                        <span>Subtotal</span><span id="cart-drawer-subtotal">$0.00</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2 pt-2">
+                        <button onclick="closeCartDrawer(); showView('shop-view')" class="w-full py-3 border border-gold-500/50 text-gold-300 uppercase text-[11px] rounded">Add More</button>
+                        <button onclick="closeCartDrawer(); prepareCheckoutView()" class="w-full py-3 bg-gold-500 text-onyx-950 font-bold uppercase text-[11px] rounded">Checkout</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- LOGIN / REGISTER MODAL -->
+    <div id="auth-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-onyx-900 border border-gold-500/30 w-full max-w-md rounded-xl p-6 relative space-y-6">
+            <button onclick="closeAuthModal()" class="absolute top-4 right-4 text-stone-400 hover:text-white"><i class="fa-solid fa-xmark text-xl"></i></button>
+            <h3 id="auth-modal-title" class="font-serif text-2xl text-gold-300">Customer Login</h3>
+            <form onsubmit="handleAuthSubmit(event)" class="space-y-4 text-xs">
+                <div>
+                    <label class="block text-stone-400 mb-1">Email Address *</label>
+                    <input type="email" id="auth-email" required class="w-full bg-onyx-950 border border-onyx-800 rounded px-3 py-2 text-sm text-ivory-100">
+                </div>
+                <div>
+                    <label class="block text-stone-400 mb-1">Password *</label>
+                    <input type="password" id="auth-password" required class="w-full bg-onyx-950 border border-onyx-800 rounded px-3 py-2 text-sm text-ivory-100">
+                </div>
+                <button type="submit" id="auth-submit-btn" class="w-full py-3 bg-gold-500 text-onyx-950 font-bold uppercase tracking-wider rounded">Log In</button>
+                <div class="text-center pt-2">
+                    <button type="button" onclick="toggleAuthMode()" id="auth-switch-mode-txt" class="text-stone-400 hover:text-gold-300 underline">Need an account? Register here</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- FOOTER -->
+    <footer class="bg-onyx-950 border-t border-gold-500/20 text-stone-400 py-10 sm:py-12 px-4 text-xs mt-auto w-full">
+        <div class="max-w-7xl mx-auto grid grid-cols-1 sm:grid-cols-3 gap-8 mb-8">
+            <div>
+                <span id="footer-brand-title" class="font-serif text-xl tracking-widest text-gold-400 uppercase block mb-2">GOLD LUXE</span>
+                <p class="font-light">Certified hallmarked gold fine jewellery.</p>
+            </div>
+            <div>
+                <h4 class="font-serif text-gold-300 uppercase text-sm mb-3">Customer Service</h4>
+                <p id="footer-cs-email">Inquiries: cs@goldluxe.com</p>
+                <a id="footer-cs-link" href="https://m.me/goldluxejewellery" target="_blank" rel="noopener noreferrer" class="text-gold-400 underline mt-1 inline-block">Messenger Support</a>
+            </div>
+            <div>
+                <h4 class="font-serif text-gold-300 uppercase text-sm mb-3">Guarantees</h4>
+                <p>✓ 100% Purity Hallmarking</p>
+                <p>✓ Insured Express Global Logistics</p>
+            </div>
+        </div>
+        <div class="text-center pt-8 border-t border-onyx-900 text-[10px] text-stone-600">
+            © 2026 Gold Luxe Haute Joaillerie. All Rights Reserved.
+        </div>
+    </footer>
+
+    <script>
+        const DEFAULT_PRODUCTS = [
+            {
+                id: 'prod-001',
+                title: 'Royal Crown Solitaire Ring',
+                sku: 'GL-RNG-001',
+                category: 'Rings',
+                karat: '22K',
+                weight: 8.5,
+                price: 1150.00,
+                image: 'https://images.unsplash.com/photo-1605100804763-247f67b3557e?auto=format&fit=crop&w=600&q=80',
+                desc: 'Exquisite 22K gold ring hand-carved with traditional royal patterns.',
+                sizes: [
+                    { size: 'Size 5', weight: 3.0, price: 405.00 },
+                    { size: 'Size 6', weight: 5.0, price: 675.00 },
+                    { size: 'Size 7', weight: 8.5, price: 1147.50 }
+                ]
+            }
+        ];
+
+        let state = {
+            products: [...DEFAULT_PRODUCTS],
+            cart: [],
+            currentPDP: null,
+            currentUser: null,
+            isRegisterMode: false,
+            settings: {
+                brandName: 'GOLD LUXE',
+                logoUrl: '',
+                csMessengerLink: 'https://m.me/goldluxejewellery'
+            }
+        };
+
+        // Normalizes product sizes whether saved from Admin as strings ["5", "6"] or objects [{size, weight, price}]
+        function normalizeProductVariants(prod) {
+            const baseWeight = parseFloat(prod.weight) || 0;
+            const basePrice = parseFloat(prod.price) || (baseWeight > 0 ? baseWeight * 135 : 0);
+
+            if (!prod.sizes || (Array.isArray(prod.sizes) && prod.sizes.length === 0)) {
+                return [{ size: 'Standard', weight: baseWeight, price: basePrice }];
+            }
+
+            if (typeof prod.sizes === 'string') {
+                const parts = prod.sizes.split(',').map(s => s.trim()).filter(Boolean);
+                if (parts.length === 0) return [{ size: 'Standard', weight: baseWeight, price: basePrice }];
+                return parts.map(s => ({ size: s, weight: baseWeight, price: basePrice }));
+            }
+
+            if (Array.isArray(prod.sizes)) {
+                return prod.sizes.map(item => {
+                    if (typeof item === 'object' && item !== null) {
+                        const w = parseFloat(item.weight) || baseWeight;
+                        const p = parseFloat(item.price) || basePrice || (w * 135);
+                        return { size: item.size || 'Standard', weight: w, price: p };
+                    }
+                    return { size: String(item), weight: baseWeight, price: basePrice };
+                });
+            }
+
+            return [{ size: 'Standard', weight: baseWeight, price: basePrice }];
+        }
+
+        window.addEventListener('goldluxe-fb-ready', () => {
+            if (window.GoldLuxeFirebase && window.GoldLuxeFirebase.isConnected) {
+                window.GoldLuxeFirebase.initStorefrontListeners((liveProducts) => {
+                    if (liveProducts && liveProducts.length > 0) {
+                        state.products = liveProducts;
+                    } else {
+                        state.products = [...DEFAULT_PRODUCTS];
+                    }
+                    renderFeaturedProducts();
+                    renderCatalogProducts();
+                }, (liveSettings) => {
+                    if (liveSettings) {
+                        state.settings = { ...state.settings, ...liveSettings };
+                        applyGlobalSettings();
+                    }
+                });
+            }
+        });
+
+        window.addEventListener('goldluxe-auth-changed', (e) => {
+            state.currentUser = e.detail;
+            updateAuthNavUI();
+        });
+document.addEventListener('DOMContentLoaded', () => {
+    renderFeaturedProducts();
+    renderCatalogProducts();
+    updateCartUI();
+    applyGlobalSettings();
+});
+
+        function applyGlobalSettings() {
+            if (state.settings.brandName) {
+                const heading = document.getElementById('brand-title-heading');
+                if (heading) heading.innerText = state.settings.brandName;
+                const footerTitle = document.getElementById('footer-brand-title');
+                if (footerTitle) footerTitle.innerText = state.settings.brandName;
+            }
+      if (state.settings.csMessengerLink) {
+    let link = state.settings.csMessengerLink.trim();
+    if (link && !link.startsWith('http://') && !link.startsWith('https://')) {
+        link = 'https://' + link;
+    }
+    const msgLink = document.getElementById('cs-messenger-link');
+    if (msgLink) msgLink.href = link;
+    const footerLink = document.getElementById('footer-cs-link');
+    if (footerLink) footerLink.href = link;
+    const heroCsBtn = document.getElementById('hero-cs-btn');
+    if (heroCsBtn) heroCsBtn.href = link;
+}
+        }
+
+        function showView(viewId) {
+            document.querySelectorAll('.view-section').forEach(sec => sec.classList.add('hidden'));
+            const target = document.getElementById(viewId);
+            if (target) {
+                target.classList.remove('hidden');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+                if (viewId === 'account-view') {
+                    loadCustomerAccountOrders();
+                }
+            }
+        }
+
+        function toggleMobileMenu() {
+            const menu = document.getElementById('mobile-nav-menu');
+            if (menu) menu.classList.toggle('hidden');
+        }
+
+        function prepareCheckoutView() {
+            if (window.GoldLuxeCachedProfile) {
+                const p = window.GoldLuxeCachedProfile;
+                if (p.fullName) document.getElementById('cust-full-name').value = p.fullName;
+                if (p.address) document.getElementById('cust-address').value = p.address;
+                if (p.phone) document.getElementById('cust-phone').value = p.phone;
+                if (p.email) document.getElementById('cust-email').value = p.email;
+            } else if (state.currentUser) {
+                document.getElementById('cust-email').value = state.currentUser.email || '';
+            }
+            showView('checkout-view');
+        }
+
+               function updateAuthNavUI() {
+            const btn = document.getElementById('nav-auth-btn');
+        const heroBtn = document.getElementById('hero-auth-or-orders-btn');
+                     if (state.currentUser) {
+             if (btn) {
+                     btn.innerHTML = `<i class="fa-solid fa-user-check mr-1"></i> Account`;
+                   btn.onclick = () => showView('account-view');
+               }
+              if (heroBtn) {
+                   heroBtn.innerHTML = `<i class="fa-solid fa-box-open mr-1"></i> My order`;
+                     heroBtn.onclick = () => showView('account-view');
+                 }
+            } else {
+                if (btn) {
+                     btn.innerHTML = `<i class="fa-solid fa-user mr-1"></i> Login`;
+                     btn.onclick = openAuthModal;
+                }
+                 if (heroBtn) {
+                     heroBtn.innerHTML = `<i class="fa-solid fa-user-lock mr-1"></i> Login / Sign up`;
+                     heroBtn.onclick = openAuthModal;
+                 }
+             }
+         }
+
+        function openAuthModal() {
+            state.isRegisterMode = false;
+            document.getElementById('auth-modal-title').innerText = 'Customer Login';
+            document.getElementById('auth-submit-btn').innerText = 'Log In';
+            document.getElementById('auth-switch-mode-txt').innerText = 'Need an account? Register here';
+            document.getElementById('auth-modal').classList.remove('hidden');
+        }
+
+        function closeAuthModal() {
+            document.getElementById('auth-modal').classList.add('hidden');
+        }
+
+        function toggleAuthMode() {
+            state.isRegisterMode = !state.isRegisterMode;
+            if (state.isRegisterMode) {
+                document.getElementById('auth-modal-title').innerText = 'Create Customer Account';
+                document.getElementById('auth-submit-btn').innerText = 'Register & Sign In';
+                document.getElementById('auth-switch-mode-txt').innerText = 'Already have an account? Log in here';
+            } else {
+                document.getElementById('auth-modal-title').innerText = 'Customer Login';
+                document.getElementById('auth-submit-btn').innerText = 'Log In';
+                document.getElementById('auth-switch-mode-txt').innerText = 'Need an account? Register here';
+            }
+        }
+
+        async function handleAuthSubmit(e) {
+            e.preventDefault();
+            const email = document.getElementById('auth-email').value;
+            const pass = document.getElementById('auth-password').value;
+
+            try {
+                if (window.GoldLuxeFirebase && window.GoldLuxeFirebase.isConnected) {
+                    if (state.isRegisterMode) {
+                        await window.GoldLuxeFirebase.registerUser(email, pass);
+                        alert("Account created and logged in successfully!");
+                    } else {
+                        await window.GoldLuxeFirebase.loginUser(email, pass);
+                        alert("Logged in successfully!");
+                    }
+                    closeAuthModal();
+                    showView('account-view');
+                } else {
+                    alert("Firebase Auth is offline in fallback mode.");
+                }
+            } catch (err) {
+                alert("Authentication error: " + err.message);
+            }
+        }
+
+        async function logoutCustomer() {
+            if (window.GoldLuxeFirebase && window.GoldLuxeFirebase.isConnected) {
+                await window.GoldLuxeFirebase.logoutUser();
+                showView('home-view');
+            }
+        }
+
+        async function loadCustomerAccountOrders() {
+            const container = document.getElementById('account-orders-list');
+            const emailEl = document.getElementById('account-user-email');
+            if (!state.currentUser) {
+                container.innerHTML = `<p class="text-xs text-stone-400">Please log in to view your orders.</p>`;
+                return;
+            }
+            emailEl.innerText = `Logged in as: ${state.currentUser.email}`;
+            container.innerHTML = `<p class="text-xs text-stone-400">Fetching your orders...</p>`;
+
+            try {
+                if (window.GoldLuxeFirebase && window.GoldLuxeFirebase.isConnected) {
+                    const { collection, query, where, getDocs } = await import("https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js");
+                    const q = query(collection(window.GoldLuxeFirebase.db, "orders"), where("email", "==", state.currentUser.email));
+                    const snapshot = await getDocs(q);
+                    const userOrders = [];
+                    snapshot.forEach(doc => userOrders.push({ id: doc.id, ...doc.data() }));
+
+                    if (userOrders.length === 0) {
+                        container.innerHTML = `<p class="text-xs text-stone-400">You have no order history yet.</p>`;
+                        return;
+                    }
+
+     container.innerHTML = userOrders.map(o => `
+                <div class="bg-onyx-950 p-4 rounded-lg border border-onyx-800 space-y-3">
+                    <div class="flex justify-between items-center text-xs">
+                        <span class="text-gold-300 font-mono font-bold">Order Ref: #${o.orderId || o.id}</span>
+                        <div class="flex items-center space-x-2">
+                            <span class="px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-500/30">${o.paymentStatus || 'Awaiting Payment'}</span>
+                            ${(o.trackingLink || o.trackingImage) ? `<button onclick="toggleOrderTrackingBox('${o.id}')" class="px-2.5 py-1 bg-blue-600 hover:bg-blue-500 text-white font-bold uppercase text-[10px] rounded shadow transition-all">Track Order</button>` : `<span class="text-[10px] text-stone-500 italic">No Tracking Yet</span>`}
+                        </div>
+                    </div>
+                    <div class="text-xs text-stone-300">
+                        <div><strong>Items:</strong> ${(o.items || []).map(i => `${i.title} (${i.size}, ${i.weight}g)`).join(', ')}</div>
+                        <div><strong>Total:</strong> $${(o.total || 0).toLocaleString()}</div>
+                        <div><strong>Shipping Address:</strong> ${o.shippingAddress}</div>
+                    </div>
+                    ${(o.trackingLink || o.trackingImage) ? `
+                    <div id="tracking-box-${o.id}" class="hidden mt-3 pt-3 border-t border-onyx-800 space-y-3 text-center">
+                        ${o.trackingImage ? `<div class="max-w-xs mx-auto"><img src="${o.trackingImage}" alt="Shipping Receipt & Box" class="w-full h-48 object-cover rounded border border-gold-500/30 shadow-md"></div>` : ''}
+                        ${o.trackingLink ? `<div><a href="${o.trackingLink.startsWith('http') ? o.trackingLink : 'https://' + o.trackingLink}" target="_blank" rel="noopener noreferrer" class="inline-block px-6 py-2.5 bg-gradient-to-r from-gold-500 to-gold-600 hover:from-gold-400 hover:to-gold-500 text-onyx-950 font-bold uppercase text-xs tracking-wider rounded shadow-lg transition-all">Track Package</a></div>` : ''}
+                    </div>
+                    ` : ''}
+                </div>
+            `).join('');
+                }
+            } catch (err) {
+                container.innerHTML = `<p class="text-xs text-red-400">Could not load orders: ${err.message}</p>`;
+            }
+        }
+
+        // Add this helper right here below loadCustomerAccountOrders
+        function toggleOrderTrackingBox(id) {
+            const box = document.getElementById(`tracking-box-${id}`);
+            if (box) {
+                box.classList.toggle('hidden');
+            }
+        }
+        function toggleOrderTrackingBox(id) {
+            const box = document.getElementById(`tracking-box-${id}`);
+            if (box) {
+                box.classList.toggle('hidden');
+            }
+        }
+
+        function buildProductCardHTML(p, prefix) {
+            const sizes = normalizeProductVariants(p);
+            const defaultVariant = sizes[0];
+
+            return `
+            <div class="bg-onyx-900 border border-gold-500/20 rounded-xl overflow-hidden group hover:border-gold-500/50 transition-all flex flex-col justify-between">
+                <div>
+                    <div class="aspect-square bg-onyx-950 overflow-hidden relative cursor-pointer" onclick="openPDP('${p.id}')">
+                        <img src="${p.image || 'https://images.unsplash.com/photo-1605100804763-247f67b3557e?auto=format&fit=crop&w=600&q=80'}" alt="${p.title}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
+                        <div class="absolute top-3 left-3">
+                            <span class="bg-onyx-950/90 text-gold-400 text-[10px] uppercase font-bold px-2 py-0.5 rounded border border-gold-500/30">${p.karat} Gold</span>
+                        </div>
+                    </div>
+                    <div class="p-5">
+                        <h3 onclick="openPDP('${p.id}')" class="font-serif text-xl text-ivory-100 hover:text-gold-300 cursor-pointer line-clamp-1">${p.title}</h3>
+                        <div class="flex flex-wrap items-center gap-2 my-3 text-[11px] text-stone-300">
+                            <span class="bg-onyx-950 px-2.5 py-1 rounded border border-onyx-800"><i class="fa-solid fa-scale-balanced text-gold-400 mr-1"></i> <span id="${prefix}-weight-${p.id}">${defaultVariant.weight}g</span></span>
+                            <span class="bg-onyx-950 px-2.5 py-1 rounded border border-onyx-800"><i class="fa-solid fa-gem text-gold-400 mr-1"></i> ${p.karat}</span>
+                        </div>
+                        <div class="mb-4">
+                            <label class="block text-[10px] uppercase tracking-wider text-stone-400 mb-1">Select Size & Gram:</label>
+                            <select id="${prefix}-size-select-${p.id}" onchange="updateVariantDisplay('${p.id}', '${prefix}')" class="w-full bg-onyx-950 border border-onyx-800 rounded px-2.5 py-2 text-xs text-ivory-100 focus:outline-none">
+                                ${sizes.map(s => `<option value="${s.size}" data-weight="${s.weight}" data-price="${s.price || s.weight * 135}">${s.size}</option>`).join('')}
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <div class="p-5 pt-0 border-t border-onyx-800/50 mt-auto">
+                    <div class="flex justify-between items-center pt-3">
+                        <span id="${prefix}-price-${p.id}" class="font-serif text-xl text-gold-400 font-semibold">$${defaultVariant.price.toLocaleString(undefined, {minimumFractionDigits: 2})}</span>
+                        <button onclick="addCardToCart('${p.id}', '${prefix}')" class="px-4 py-2 bg-gold-500 hover:bg-gold-400 text-onyx-950 font-bold text-xs uppercase rounded">Add to Bag</button>
+                    </div>
+                </div>
+            </div>`;
+        }
+
+        function renderFeaturedProducts() {
+            const container = document.getElementById('featured-products-grid');
+            if (!container) return;
+            const featured = state.products.slice(0, 6);
+            container.innerHTML = featured.map(p => buildProductCardHTML(p, 'feat')).join('');
+        }
+
+
+        function renderCatalogProducts(productsToRender = state.products) {
+            const container = document.getElementById('catalog-products-grid');
+            if (!container) return;
+
+            if (productsToRender.length === 0) {
+                container.innerHTML = `<div class="col-span-full text-center py-12 text-stone-400">No fine pieces available.</div>`;
+                return;
+            }
+
+            container.innerHTML = productsToRender.map(p => buildProductCardHTML(p, 'card')).join('');
+        }
+
+        function updateVariantDisplay(prodId, prefix) {
+            const select = document.getElementById(`${prefix}-size-select-${prodId}`);
+            if (!select) return;
+            const selectedOpt = select.options[select.selectedIndex];
+            const weight = parseFloat(selectedOpt.getAttribute('data-weight')) || 0;
+            const price = parseFloat(selectedOpt.getAttribute('data-price')) || 0;
+
+            const weightEl = document.getElementById(`${prefix}-weight-${prodId}`);
+            const priceEl = document.getElementById(`${prefix}-price-${prodId}`);
+            if (weightEl) weightEl.innerText = `${weight}g`;
+            if (priceEl) priceEl.innerText = `$${price.toLocaleString(undefined, {minimumFractionDigits: 2})}`;
+        }
+
+       function addCardToCart(prodId, prefix = 'card') {
+            if (!state.currentUser) {
+                alert("Please log in or create an account to add items to your shopping bag.");
+                openAuthModal();
+                return;
+            }
+            const prod = state.products.find(p => p.id === prodId);
+            if (!prod) return;
+
+            const sizes = normalizeProductVariants(prod);
+            const select = document.getElementById(`${prefix}-size-select-${prodId}`);
+            let chosenSize = sizes[0].size;
+            let chosenWeight = sizes[0].weight;
+            let chosenPrice = sizes[0].price;
+
+            if (select) {
+                const selectedOpt = select.options[select.selectedIndex];
+                chosenSize = selectedOpt.value;
+                chosenWeight = parseFloat(selectedOpt.getAttribute('data-weight')) || chosenWeight;
+                chosenPrice = parseFloat(selectedOpt.getAttribute('data-price')) || chosenPrice;
+            }
+
+            const cartItem = {
+                id: `${prod.id}-${chosenSize}`,
+                prodId: prod.id,
+                title: prod.title,
+                size: chosenSize,
+                weight: chosenWeight,
+                karat: prod.karat,
+                price: chosenPrice,
+                image: prod.image,
+                quantity: 1
+            };
+
+            const existing = state.cart.find(i => i.id === cartItem.id);
+            if (existing) existing.quantity += 1;
+            else state.cart.push(cartItem);
+
+            updateCartUI();
+            openCartDrawer();
+        }
+
+        function openPDP(prodId) {
+            const prod = state.products.find(p => p.id === prodId);
+            if (!prod) return;
+            state.currentPDP = prod;
+
+            const sizes = normalizeProductVariants(prod);
+            
+            document.getElementById('pdp-main-image').src = prod.image || 'https://images.unsplash.com/photo-1605100804763-247f67b3557e?auto=format&fit=crop&w=600&q=80';
+            document.getElementById('pdp-category-badge').innerText = prod.category || 'Fine Gold';
+            document.getElementById('pdp-title').innerText = prod.title;
+            document.getElementById('pdp-sku').innerText = `SKU: ${prod.sku}`;
+            document.getElementById('pdp-desc').innerText = prod.desc || `Handcrafted ${prod.karat} gold fine jewellery piece.`;
+            document.getElementById('pdp-karat-spec').innerText = `${prod.karat} Gold`;
+
+            const select = document.getElementById('pdp-size-select');
+            select.innerHTML = sizes.map(s => `<option value="${s.size}" data-weight="${s.weight}" data-price="${s.price}">Size: ${s.size} - ${s.weight} Grams ($${s.price.toLocaleString()})</option>`).join('');
+
+            onPDPSizeChange();
+            showView('product-detail-view');
+        }
+
+        function onPDPSizeChange() {
+            if (!state.currentPDP) return;
+            const select = document.getElementById('pdp-size-select');
+            const selectedOpt = select.options[select.selectedIndex];
+            
+            state.currentSelectedSize = selectedOpt.value;
+            state.currentSelectedWeight = parseFloat(selectedOpt.getAttribute('data-weight')) || 0;
+            state.currentSelectedPrice = parseFloat(selectedOpt.getAttribute('data-price')) || 0;
+
+            document.getElementById('pdp-weight-spec').innerText = `${state.currentSelectedWeight} Grams`;
+            document.getElementById('pdp-price').innerText = `$${state.currentSelectedPrice.toLocaleString(undefined, {minimumFractionDigits: 2})}`;
+        }
+
+       function addCurrentPDPToCart() {
+            if (!state.currentUser) {
+                alert("Please log in or create an account to add items to your shopping bag.");
+                openAuthModal();
+                return;
+            }
+            if (!state.currentPDP) return;
+            const cartItem = {
+                id: `${state.currentPDP.id}-${state.currentSelectedSize}`,
+                prodId: state.currentPDP.id,
+                title: state.currentPDP.title,
+                size: state.currentSelectedSize,
+                weight: state.currentSelectedWeight,
+                karat: state.currentPDP.karat,
+                price: state.currentSelectedPrice,
+                image: state.currentPDP.image,
+                quantity: 1
+            };
+
+            const existing = state.cart.find(i => i.id === cartItem.id);
+            if (existing) existing.quantity += 1;
+            else state.cart.push(cartItem);
+
+            updateCartUI();
+            openCartDrawer();
+        }
+
+        function updateCartUI() {
+            const countBadge = document.getElementById('cart-badge-count');
+            const totalItems = state.cart.reduce((sum, item) => sum + item.quantity, 0);
+            if (countBadge) countBadge.innerText = totalItems;
+
+            const cartDrawerItems = document.getElementById('cart-drawer-items');
+            const subtotalEl = document.getElementById('cart-drawer-subtotal');
+            const checkoutSummaryItems = document.getElementById('checkout-summary-items');
+            const subtotal = state.cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+
+            if (subtotalEl) subtotalEl.innerText = `$${subtotal.toLocaleString(undefined, {minimumFractionDigits: 2})}`;
+
+            if (cartDrawerItems) {
+                cartDrawerItems.innerHTML = state.cart.length === 0 ? `<p class="text-xs text-stone-400 text-center py-6">Your shopping bag is empty.</p>` : state.cart.map(item => `
+                    <div class="flex items-center space-x-4 bg-onyx-950 p-3 rounded border border-onyx-800">
+                        <img src="${item.image}" class="w-12 h-12 object-cover rounded">
+                        <div class="flex-grow">
+                            <h4 class="text-xs text-ivory-100 font-medium">${item.title}</h4>
+                            <div class="text-[10px] text-stone-400">Size: <span class="text-gold-300 font-semibold">${item.size}</span> | ${item.weight}g (${item.karat})</div>
+                            <span class="text-xs text-gold-400 font-semibold">$${item.price.toLocaleString()} x ${item.quantity}</span>
+                        </div>
+                    </div>
+                `).join('');
+            }
+
+            if (checkoutSummaryItems) {
+                checkoutSummaryItems.innerHTML = state.cart.map(item => `
+                    <div class="flex justify-between text-xs text-stone-300 border-b border-onyx-950 pb-2">
+                        <div>
+                            <div>${item.title} (x${item.quantity})</div>
+                            <div class="text-[10px] text-stone-400">Size: ${item.size} (${item.weight}g)</div>
+                        </div>
+                        <span class="text-gold-400 font-mono">$${(item.price * item.quantity).toLocaleString()}</span>
+                    </div>
+                `).join('');
+                document.getElementById('checkout-subtotal').innerText = `$${subtotal.toLocaleString(undefined, {minimumFractionDigits: 2})}`;
+                document.getElementById('checkout-total').innerText = `$${subtotal.toLocaleString(undefined, {minimumFractionDigits: 2})}`;
+            }
+        }
+
+        function openCartDrawer() { document.getElementById('cart-drawer').classList.remove('hidden'); }
+        function closeCartDrawer() { document.getElementById('cart-drawer').classList.add('hidden'); }
+
+        function filterCategory(cat) {
+            const filtered = cat === 'All' ? state.products : state.products.filter(p => (p.category || '').toLowerCase().includes(cat.toLowerCase()));
+            renderCatalogProducts(filtered);
+        }
+
+        function handleCheckoutSubmit(e) {
+            e.preventDefault();
+            if (state.cart.length === 0) { alert("Cart is empty!"); return; }
+
+            const orderId = 'GL-' + Math.floor(10000 + Math.random() * 90000);
+            const fullName = document.getElementById('cust-full-name').value;
+            const address = document.getElementById('cust-address').value;
+            const phone = document.getElementById('cust-phone').value;
+            const email = document.getElementById('cust-email').value;
+
+            const orderPayload = {
+                orderId: orderId,
+                clientName: fullName,
+                shippingAddress: address,
+                phone: phone,
+                email: email,
+                items: [...state.cart],
+                total: state.cart.reduce((sum, item) => sum + (item.price * item.quantity), 0)
+            };
+
+            // 1. INSTANT UI RESPONSE: Show confirmation & clear cart immediately
+            document.getElementById('confirmed-order-id').innerText = `#${orderId}`;
+            state.cart = [];
+            updateCartUI();
+            showView('confirmation-view');
+
+            // 2. BACKGROUND SYNC: Run Firebase and EmailJS asynchronously without blocking UI
+            if (window.GoldLuxeFirebase && window.GoldLuxeFirebase.isConnected) {
+                window.GoldLuxeFirebase.createOrder(orderPayload).catch(err => console.error("Order sync error:", err));
+                if (state.currentUser) {
+                    window.GoldLuxeFirebase.saveUserProfile(state.currentUser.uid, { fullName, address, phone, email }).catch(err => console.error("Profile sync error:", err));
+                }
+            }
+
+            emailjs.send("service_movohyf", "template_o0ldaw6", {
+                to_email: email,
+                customer_name: fullName,
+                order_id: orderId,
+                total_amount: `$${orderPayload.total.toLocaleString()}`,
+                shipping_address: address
+            }).catch(function(error) {
+                console.error('Failed to send confirmation email:', error);
+            });
+        }
+async function lookupOrderTracker() {
+            const input = document.getElementById('track-order-input').value.trim();
+            const box = document.getElementById('tracker-result-box');
+            if (!input) return;
+
+            box.classList.remove('hidden');
+            box.innerHTML = `<p class="text-xs text-stone-400">Searching...</p>`;
+
+            let order = null;
+            if (window.GoldLuxeFirebase && window.GoldLuxeFirebase.isConnected) {
+                order = await window.GoldLuxeFirebase.fetchOrder(input);
+            }
+
+            if (order) {
+                box.innerHTML = `
+                    <div class="border-b border-onyx-800 pb-3 flex justify-between items-center">
+                        <span class="font-serif text-gold-300 text-lg">Order Ref: #${order.orderId || order.id}</span>
+                        <span class="px-2 py-0.5 rounded text-[10px] bg-emerald-950 text-emerald-300">${order.paymentStatus || 'Awaiting Payment'}</span>
+                    </div>
+                    <div class="text-xs space-y-1 text-stone-300">
+                        <div><strong>Client:</strong> ${order.clientName}</div>
+                        <div><strong>Email:</strong> ${order.email}</div>
+                        <div><strong>Phone:</strong> ${order.phone}</div>
+                        <div><strong>Status:</strong> ${order.fulfillmentStatus || 'Processing'}</div>
+                    </div>
+                    ${(order.trackingLink || order.trackingImage) ? `
+                    <div class="mt-4 pt-4 border-t border-onyx-800 space-y-3 text-center">
+                        ${order.trackingImage ? `<div class="max-w-xs mx-auto"><img src="${order.trackingImage}" alt="Shipping Receipt & Box" class="w-full h-48 object-cover rounded border border-gold-500/30 shadow-md"></div>` : ''}
+                        ${order.trackingLink ? `<div><a href="${order.trackingLink.startsWith('http') ? order.trackingLink : 'https://' + order.trackingLink}" target="_blank" rel="noopener noreferrer" class="inline-block px-6 py-2.5 bg-gradient-to-r from-gold-500 to-gold-600 hover:from-gold-400 hover:to-gold-500 text-onyx-950 font-bold uppercase text-xs tracking-wider rounded shadow-lg transition-all">Track Package</a></div>` : ''}
+                    </div>
+                    ` : '<div class="text-xs text-stone-500 italic mt-2">No tracking picture or link available yet.</div>'}
+                `;
+            } else {
+                box.innerHTML = `<p class="text-xs text-amber-400">Order #${input} is confirmed under processing or not found.</p>`;
+            }
+        }
+    </script>
+</body>
+</html>
